@@ -65,6 +65,8 @@ if df is not None and not df.empty:
     # Sidebar para filtros y opciones
     with st.sidebar:
         st.header("⚙️ Opciones")
+
+        st.subheader("🔍 Filtros")
         
         # Seleccionar columnas a visualizar
         st.subheader("Selecciona columnas")
@@ -79,14 +81,25 @@ if df is not None and not df.empty:
         date_cols = []
         for col in df.columns:
             try:
-                pd.to_datetime(df[col], errors='coerce')
-                if df[col].dtype == 'datetime64[ns]' or df[col].apply(lambda x: isinstance(x, str) and len(str(x)) in [10, 19]).sum() > len(df) * 0.8:
+                if pd.api.types.is_numeric_dtype(df[col]):
+                    continue
+                non_null_values = df[col].dropna().astype("string")
+                if non_null_values.empty:
+                    continue
+                date_like = non_null_values.str.match(
+                    r"^\s*\d{1,4}[-/]\d{1,2}[-/]\d{1,4}\s*$", na=False
+                ).mean() > 0.8
+                if not date_like:
+                    continue
+                parsed_dates = pd.to_datetime(
+                    non_null_values, errors='coerce', dayfirst=True, format='mixed'
+                )
+                if parsed_dates.notna().mean() > 0.8:
                     date_cols.append(col)
             except:
                 pass
         
         if date_cols:
-            st.subheader("Filtros")
             selected_date_col = st.selectbox("Selecciona columna de fecha:", date_cols)
             
             # Convertir a datetime si no lo es
@@ -158,7 +171,12 @@ if df is not None and not df.empty:
                 labels={"Nombre": "Nombre", "Horas_Tarde": "Cantidad de Horas Tarde"},
                 text="Horas_Tarde"
             )
-            fig.update_traces(texttemplate="%{x:.1f}", textposition="inside")
+            fig.update_traces(
+                texttemplate="%{x:.1f}",
+                textposition="inside",
+                textangle=0,
+                insidetextanchor="middle"
+            )
             st.plotly_chart(fig, use_container_width=True)
 
         # Gráfico 2: Horas extra por empleado
@@ -187,7 +205,14 @@ if df is not None and not df.empty:
             df_empleados = df_filtered.groupby("Ubicacion").size().reset_index(name="Cantidad de Empleados")
             fig = px.bar(df_empleados, x="Ubicacion", y="Cantidad de Empleados", 
                          title="Cantidad de Empleados por Ubicación",
-                         labels={"Ubicacion": "Ubicación", "Cantidad de Empleados": "Cantidad"})
+                         labels={"Ubicacion": "Ubicación", "Cantidad de Empleados": "Cantidad"},
+                         text="Cantidad de Empleados")
+            fig.update_traces(
+                texttemplate="%{y:d}",
+                textposition="inside",
+                textangle=0,
+                insidetextanchor="middle"
+            )
             st.plotly_chart(fig, use_container_width=True)
     
     with tab3:
